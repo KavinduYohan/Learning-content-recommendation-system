@@ -1,19 +1,33 @@
 import React, { useState, useEffect } from "react";
-import { 
-  FaBookOpen, 
-  FaYoutube, 
-  FaSyncAlt, 
-  FaExternalLinkAlt, 
-  FaGraduationCap, 
-  FaInfoCircle
-} from "react-icons/fa";
+import { Link } from "react-router-dom";
+import { FaSyncAlt, FaExternalLinkAlt, FaStar, FaSearch, FaPlay, FaExclamationCircle } from "react-icons/fa";
 import "./Recommendations.css";
 import Navbar from "./components/Navbar";
 
+// YouTube sends lengths as ISO 8601, e.g. PT1H2M9S -> 1:02:09
+const formatDuration = (value) => {
+  const match = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(value || "");
+  if (!match) return value;
+  const [h, m, s] = match.slice(1).map((n) => Number(n || 0));
+  const pad = (n) => String(n).padStart(2, "0");
+  return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+};
+
+// Titles end in " - Coursera" etc.; the platform is already shown on the card.
+const withoutPlatform = (title, platform) =>
+  title.endsWith(` - ${platform}`) ? title.slice(0, -(platform.length + 3)) : title;
+
+const hideBrokenImage = (e) => {
+  e.target.style.visibility = "hidden";
+};
+
 function Recommendations() {
-  const [recommendations, setRecommendations] = useState({ courses: [], videos: [] });
-  const [loading, setLoading] = useState(false);
+  const [recommendations, setRecommendations] = useState({ courses: [], videos: [], focus_summary: null });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState("all"); // 'all', 'courses', 'videos'
+  const [searchQuery, setSearchQuery] = useState("");
+  const [platformFilter, setPlatformFilter] = useState("all");
 
   useEffect(() => {
     fetchRecommendations();
@@ -21,6 +35,7 @@ function Recommendations() {
 
   const fetchRecommendations = async () => {
     setLoading(true);
+    setError("");
     try {
       const response = await fetch("http://localhost:5000/recommendations", {
         method: "POST",
@@ -34,236 +49,247 @@ function Recommendations() {
       if (response.ok) {
         const data = await response.json();
         const sanitizedData = {
+          focus_summary: data.focus_summary || null,
           courses: (data.courses || []).map(course => ({
-            title: course.title || "Specialized Course",
+            title: course.title || "Curriculum Course Module",
             description: course.description && course.description !== "NaN"
               ? course.description
-              : "Discover comprehensive learning modules designed to build advanced competencies in your field of study.",
+              : "Comprehensive academic learning materials designed to develop core proficiencies in your degree curriculum.",
             link: course.link || "#",
             thumbnail: course.thumbnail && course.thumbnail.startsWith("http")
               ? course.thumbnail
-              : "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&auto=format&fit=crop&q=80"
+              : "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&auto=format&fit=crop&q=80",
+            platform: course.platform || "Online Course",
+            level: course.level || "All Levels",
+            duration: course.duration || "Self-paced",
+            rating: course.rating || "4.8",
+            match_reason: course.match_reason || "Curriculum Alignment",
+            badge: course.badge || "Recommended"
           })),
           videos: (data.videos || []).map(video => ({
-            title: video.title || "Recommended Video Lecture",
+            title: video.title || "Academic Video Lecture",
             description: video.description && video.description !== "NaN"
               ? video.description
-              : "Engage with visual lessons and hands-on demonstrations specifically matched to your study areas.",
+              : "Structured video tutorial and lecture demonstration aligned with your selected subjects.",
             link: video.link || "#",
             thumbnail: video.thumbnail && video.thumbnail.startsWith("http")
               ? video.thumbnail
-              : "https://images.unsplash.com/photo-1488190211105-8b0e65b80b4e?w=600&auto=format&fit=crop&q=80"
+              : "https://images.unsplash.com/photo-1488190211105-8b0e65b80b4e?w=600&auto=format&fit=crop&q=80",
+            platform: video.platform || "YouTube",
+            level: video.level || "All Levels",
+            language: video.language || "English",
+            duration: video.duration || "45 min",
+            rating: video.rating || "4.8",
+            match_reason: video.match_reason || "Topic Mastery",
+            badge: video.badge || "Lecture"
           })),
         };
 
         setRecommendations(sanitizedData);
       } else {
-        console.error("Failed to fetch recommendations");
+        setError(
+          response.status === 401
+            ? "Your session has ended. Log in again to see your recommendations."
+            : "Recommendations couldn't be loaded. Refresh to try again."
+        );
       }
     } catch (error) {
       console.error("Error:", error);
+      setError("Recommendations couldn't be loaded. Check that the server is running, then refresh.");
     } finally {
       setLoading(false);
     }
   };
 
-  const courseCount = recommendations.courses.length;
-  const videoCount = recommendations.videos.length;
+  const filterItems = (items) => {
+    return items.filter(item => {
+      const matchesSearch = searchQuery === "" || 
+        item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        item.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (item.match_reason && item.match_reason.toLowerCase().includes(searchQuery.toLowerCase()));
+      
+      const matchesPlatform = platformFilter === "all" || 
+        (item.platform && item.platform.toLowerCase() === platformFilter.toLowerCase());
+
+      return matchesSearch && matchesPlatform;
+    });
+  };
+
+  const filteredCourses = filterItems(recommendations.courses);
+  const filteredVideos = filterItems(recommendations.videos);
+  const courseCount = filteredCourses.length;
+  const videoCount = filteredVideos.length;
+  const totalCount = courseCount + videoCount;
+  const focus = recommendations.focus_summary;
+
+  const weak = focus?.weak_subjects || [];
+  const strong = focus?.strong_subjects || [];
+  const isFiltered = searchQuery !== "" || platformFilter !== "all";
+  const showCourses = activeTab !== "videos";
+  const showVideos = activeTab !== "courses";
+  const tabs = [
+    { id: "all", label: "All", count: totalCount },
+    { id: "courses", label: "Courses", count: courseCount },
+    { id: "videos", label: "Videos", count: videoCount }
+  ];
+
+  const emptyMessage = (kind) => (
+    <div className="rec-empty">
+      {isFiltered ? (
+        <>
+          <p>No {kind} match your search.</p>
+          <button type="button" className="btn btn-secondary" onClick={() => { setSearchQuery(""); setPlatformFilter("all"); }}>
+            Clear search and filters
+          </button>
+        </>
+      ) : (
+        <>
+          <p>No {kind} yet. Add your profile and grades to get some.</p>
+          <Link to="/profile" className="btn btn-secondary">Go to profile</Link>
+        </>
+      )}
+    </div>
+  );
 
   return (
-    <div className="recommendations-page">
+    <>
       <Navbar />
+      <main className="page">
+        <h1 className="page-title">Recommended for you</h1>
+        <p className="page-lead">Courses and videos chosen from your grades, goal and preferred language.</p>
 
-      <div className="rec-container">
-        {/* Header Hero Banner */}
-        <div className="rec-hero-header">
-          <div className="rec-hero-badge">
-            <FaGraduationCap /> AI-Driven Curriculum Matcher
-          </div>
-          <h1 className="rec-hero-title">
-            Tailored <span className="rec-text-highlight">Recommendations</span>
-          </h1>
-          <p className="rec-hero-subtitle">
-            Curated courses and video tutorials synthesized from your profile preferences, academic grades, and topic interests.
-          </p>
-
-          <div className="rec-actions-bar">
-            <button 
-              className={`refresh-rec-btn ${loading ? 'loading' : ''}`}
-              onClick={fetchRecommendations}
-              disabled={loading}
-            >
-              <FaSyncAlt className={`btn-icon ${loading ? 'spin' : ''}`} />
-              <span>{loading ? "Synthesizing Recommendations..." : "Refresh Recommendations"}</span>
-            </button>
-
-            {/* Filter Tabs */}
-            <div className="rec-tabs">
-              <button 
-                className={`rec-tab ${activeTab === 'all' ? 'active' : ''}`}
-                onClick={() => setActiveTab('all')}
-              >
-                All ({courseCount + videoCount})
-              </button>
-              <button 
-                className={`rec-tab ${activeTab === 'courses' ? 'active' : ''}`}
-                onClick={() => setActiveTab('courses')}
-              >
-                <FaBookOpen /> Courses ({courseCount})
-              </button>
-              <button 
-                className={`rec-tab ${activeTab === 'videos' ? 'active' : ''}`}
-                onClick={() => setActiveTab('videos')}
-              >
-                <FaYoutube /> Videos ({videoCount})
-              </button>
+        {focus && (
+          <dl className="rec-focus">
+            <div>
+              <dt>Needs work</dt>
+              <dd>
+                {weak.length > 0 ? weak.join(", ") : strong.length > 0 ? "Nothing below B−" : <Link to="/results">Add your grades</Link>}
+              </dd>
             </div>
+            <div>
+              <dt>Strong in</dt>
+              <dd>
+                {strong.length > 0
+                  ? strong.slice(0, 3).join(", ") + (strong.length > 3 ? ` and ${strong.length - 3} more` : "")
+                  : "No B− or above yet"}
+              </dd>
+            </div>
+            <div>
+              <dt>Career goal</dt>
+              <dd>{focus.future_goals || <Link to="/profile">Add a goal</Link>}</dd>
+            </div>
+            <div>
+              <dt>Language</dt>
+              <dd>{focus.primary_language}</dd>
+            </div>
+          </dl>
+        )}
+
+        <div className="rec-controls">
+          <div className="rec-tabs" role="group" aria-label="Show">
+            {tabs.map((tab) => (
+              <button key={tab.id} type="button" aria-pressed={activeTab === tab.id} onClick={() => setActiveTab(tab.id)}>
+                {tab.label} <span>{tab.count}</span>
+              </button>
+            ))}
           </div>
+
+          <div className="rec-search">
+            <FaSearch aria-hidden="true" />
+            <input
+              type="search"
+              className="field"
+              aria-label="Search recommendations"
+              placeholder="Search recommendations"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+
+          <select
+            className="field rec-platform"
+            aria-label="Platform"
+            value={platformFilter}
+            onChange={(e) => setPlatformFilter(e.target.value)}
+          >
+            <option value="all">All platforms</option>
+            <option value="coursera">Coursera</option>
+            <option value="udemy">Udemy</option>
+            <option value="khan academy">Khan Academy</option>
+            <option value="udacity">Udacity</option>
+            <option value="edx">edX</option>
+            <option value="youtube">YouTube</option>
+          </select>
+
+          <button type="button" className="btn btn-secondary" onClick={fetchRecommendations} disabled={loading}>
+            <FaSyncAlt className={loading ? "rec-spin" : ""} aria-hidden="true" />
+            {loading ? "Loading…" : "Refresh"}
+          </button>
         </div>
 
-        {/* Loading Skeleton Indicator */}
-        {loading && (
-          <div className="rec-loading-banner">
-            <div className="rec-pulse-spinner"></div>
-            <p>Our cosine similarity engine is generating your personalized study pathways...</p>
+        {error && (
+          <div className="notice error" role="alert">
+            <FaExclamationCircle aria-hidden="true" />
+            <span>{error}</span>
           </div>
         )}
 
-        {/* Section: Courses */}
-        {(activeTab === 'all' || activeTab === 'courses') && (
-          <section className="rec-section">
-            <div className="section-header-box">
-              <div className="section-icon-pill course-pill">
-                <FaBookOpen />
-              </div>
-              <div>
-                <h2 className="section-main-title">Recommended Academic Courses</h2>
-                <p className="section-main-desc">High-impact university & platform courses matched to your learning path</p>
-              </div>
-            </div>
+        {loading && totalCount === 0 && !isFiltered && <p role="status">Finding courses and videos for you…</p>}
 
-            {recommendations.courses.length > 0 ? (
-              <div className="rec-cards-grid">
-                {recommendations.courses.map((course, idx) => (
-                  <div key={idx} className="rec-card course-card">
-                    <div className="card-media-wrapper">
-                      <img 
-                        src={course.thumbnail} 
-                        alt={course.title}
-                        className="card-media"
-                        onError={(e) => {
-                          e.target.onerror = null;
-                          e.target.src = "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&auto=format&fit=crop&q=80";
-                        }}
-                      />
-                      <span className="card-category-tag course-tag">
-                        <FaBookOpen /> Course
-                      </span>
-                    </div>
-
-                    <div className="card-content">
-                      <h3 className="card-title" title={course.title}>
-                        {course.title}
-                      </h3>
-                      <p className="card-description">
-                        {course.description}
-                      </p>
-                      
-                      <div className="card-footer">
-                        <a 
-                          href={course.link} 
-                          target="_blank" 
-                          rel="noopener noreferrer"
-                          className="card-action-btn course-btn"
-                        >
-                          <span>Explore Course</span>
-                          <FaExternalLinkAlt className="action-icon" />
+        {!error && !(loading && totalCount === 0) && (
+          <>
+            {showCourses && (
+              <section className="rec-section">
+                <h2>Courses</h2>
+                {courseCount === 0 ? emptyMessage("courses") : (
+                  <ul className="rec-courses">
+                    {filteredCourses.map((course, index) => (
+                      <li key={index}>
+                        <a href={course.link} target="_blank" rel="noopener noreferrer" className="rec-course">
+                          <span className="rec-course-main">
+                            <span className="rec-title">{withoutPlatform(course.title, course.platform)}</span>
+                            <span className="rec-reason">{course.match_reason}</span>
+                          </span>
+                          <span className="rec-course-platform">{course.platform}</span>
+                          <span className="rec-course-duration">{course.duration}</span>
+                          <span className="rec-course-rating">
+                            <FaStar aria-hidden="true" /> <span className="sr-only">Rated </span>{course.rating}
+                          </span>
+                          <FaExternalLinkAlt className="rec-external" aria-label="Opens in a new tab" />
                         </a>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              !loading && (
-                <div className="rec-empty-state">
-                  <FaInfoCircle className="empty-icon" />
-                  <h3>No Course Recommendations Found</h3>
-                  <p>Update your student profile and academic results to allow our AI to generate course matches.</p>
-                </div>
-              )
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
             )}
-          </section>
-        )}
 
-        {/* Section: Videos */}
-        {(activeTab === 'all' || activeTab === 'videos') && (
-          <section className="rec-section">
-            <div className="section-header-box">
-              <div className="section-icon-pill video-pill">
-                <FaYoutube />
-              </div>
-              <div>
-                <h2 className="section-main-title">Recommended Video Lectures</h2>
-                <p className="section-main-desc">Video tutorials & interactive walkthroughs catered to your visual learning preferences</p>
-              </div>
-            </div>
-
-            {recommendations.videos.length > 0 ? (
-              <div className="rec-cards-grid">
-                {recommendations.videos.map((video, idx) => (
-                  <div key={idx} className="rec-card video-card">
-                    <div className="card-media-wrapper">
-                      <img 
-                        src={video.thumbnail} 
-                        alt={video.title}
-                        className="card-media"
-                        onError={(e) => {
-                          e.target.onerror = null;
-                          e.target.src = "https://images.unsplash.com/photo-1488190211105-8b0e65b80b4e?w=600&auto=format&fit=crop&q=80";
-                        }}
-                      />
-                      <span className="card-category-tag video-tag">
-                        <FaYoutube /> Video
-                      </span>
-                    </div>
-
-                    <div className="card-content">
-                      <h3 className="card-title" title={video.title}>
-                        {video.title}
-                      </h3>
-                      <p className="card-description">
-                        {video.description}
-                      </p>
-                      
-                      <div className="card-footer">
-                        <a 
-                          href={video.link} 
-                          target="_blank" 
-                          rel="noopener noreferrer"
-                          className="card-action-btn video-btn"
-                        >
-                          <span>Watch Video</span>
-                          <FaExternalLinkAlt className="action-icon" />
+            {showVideos && (
+              <section className="rec-section">
+                <h2>Videos</h2>
+                {videoCount === 0 ? emptyMessage("videos") : (
+                  <ul className="rec-videos">
+                    {filteredVideos.map((video, index) => (
+                      <li key={index}>
+                        <a href={video.link} target="_blank" rel="noopener noreferrer" className="rec-video">
+                          <span className="rec-thumb">
+                            <img src={video.thumbnail} alt="" loading="lazy" onError={hideBrokenImage} />
+                            <span className="rec-play"><FaPlay aria-hidden="true" /></span>
+                            <span className="rec-length">{formatDuration(video.duration)}</span>
+                          </span>
+                          <span className="rec-title">{video.title}</span>
+                          <span className="rec-reason">{video.match_reason}</span>
                         </a>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              !loading && (
-                <div className="rec-empty-state">
-                  <FaInfoCircle className="empty-icon" />
-                  <h3>No Video Recommendations Found</h3>
-                  <p>Update your learning preferences to discover personalized video content.</p>
-                </div>
-              )
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
             )}
-          </section>
+          </>
         )}
-      </div>
-    </div>
+      </main>
+    </>
   );
 }
 
