@@ -1,4 +1,5 @@
 import React from "react";
+import "./index.css"; // first, so page styles can build on it
 import ReactDOM from "react-dom/client";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import Login from "./Login";
@@ -8,7 +9,6 @@ import Profile from "./Profile";
 import Recommendations from "./Recommendations";
 import Results from "./Results";
 import ProtectedRoute from "./components/ProtectedRoute"; // Import Protected Route
-import "./index.css";
 import reportWebVitals from "./reportWebVitals";
 
 const root = ReactDOM.createRoot(document.getElementById("root"));

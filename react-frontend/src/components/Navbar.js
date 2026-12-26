@@ -1,20 +1,25 @@
 import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { 
-  FaGraduationCap, 
-  FaHome, 
-  FaUserGraduate, 
-  FaClipboardList, 
-  FaLightbulb, 
-  FaSignOutAlt, 
-  FaSignInAlt 
+import {
+  FaGraduationCap,
+  FaHome,
+  FaUser,
+  FaClipboardList,
+  FaBookOpen,
+  FaSignOutAlt
 } from "react-icons/fa";
 import "./Navbar.css";
 
+const NAV_ITEMS = [
+  { to: "/home", label: "Home", icon: FaHome },
+  { to: "/profile", label: "Profile", icon: FaUser },
+  { to: "/results", label: "Grades", icon: FaClipboardList },
+  { to: "/recommendations", label: "Recommended", icon: FaBookOpen }
+];
+
 function Navbar() {
   const navigate = useNavigate();
-  const location = useLocation();
-  const isLoggedIn = !!localStorage.getItem("user_id");
+  const { pathname } = useLocation();
   const username = localStorage.getItem("username") || "Student";
 
   const handleLogout = () => {
@@ -23,71 +28,32 @@ function Navbar() {
     navigate("/");
   };
 
-  const isActive = (path) => location.pathname === path;
-
   return (
-    <nav className="navbar-custom">
-      <div className="navbar-container">
-        <Link to={isLoggedIn ? "/home" : "/"} className="navbar-brand">
-          <div className="brand-icon-wrapper">
-            <FaGraduationCap className="brand-icon" />
-          </div>
-          <div className="brand-text-wrapper">
-            <span className="brand-title">EduPath<span className="brand-highlight">AI</span></span>
-            <span className="brand-subtitle">Smart Recommendation</span>
-          </div>
+    <header className="nav">
+      <div className="nav-inner">
+        <Link to="/home" className="nav-brand">
+          <FaGraduationCap aria-hidden="true" />
+          <span>EduPath Academic</span>
         </Link>
 
-        <ul className="navbar-menu">
-          {isLoggedIn ? (
-            <>
-              <li>
-                <Link to="/home" className={`nav-link ${isActive('/home') ? 'active' : ''}`}>
-                  <FaHome className="nav-icon" />
-                  <span>Home</span>
-                </Link>
-              </li>
-              <li>
-                <Link to="/profile" className={`nav-link ${isActive('/profile') ? 'active' : ''}`}>
-                  <FaUserGraduate className="nav-icon" />
-                  <span>Profile</span>
-                </Link>
-              </li>
-              <li>
-                <Link to="/results" className={`nav-link ${isActive('/results') ? 'active' : ''}`}>
-                  <FaClipboardList className="nav-icon" />
-                  <span>Academic Results</span>
-                </Link>
-              </li>
-              <li>
-                <Link to="/recommendations" className={`nav-link ${isActive('/recommendations') ? 'active' : ''}`}>
-                  <FaLightbulb className="nav-icon" />
-                  <span>Recommendations</span>
-                </Link>
-              </li>
-            </>
-          ) : null}
-        </ul>
-
-        <div className="navbar-actions">
-          {isLoggedIn ? (
-            <div className="user-profile-widget">
-              <span className="user-badge">{username.charAt(0).toUpperCase()}</span>
-              <span className="user-name-label">{username}</span>
-              <button onClick={handleLogout} className="logout-button" title="Sign Out">
-                <FaSignOutAlt />
-                <span>Logout</span>
-              </button>
-            </div>
-          ) : (
-            <Link to="/login" className="login-nav-btn">
-              <FaSignInAlt />
-              <span>Login</span>
+        <nav className="nav-links" aria-label="Main">
+          {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+            <Link key={to} to={to} className="nav-item" aria-current={pathname === to ? "page" : undefined}>
+              <Icon aria-hidden="true" />
+              <span>{label}</span>
             </Link>
-          )}
+          ))}
+        </nav>
+
+        <div className="nav-user">
+          <span className="nav-username">{username}</span>
+          <button type="button" className="nav-logout" onClick={handleLogout}>
+            <FaSignOutAlt aria-hidden="true" />
+            <span>Log out</span>
+          </button>
         </div>
       </div>
-    </nav>
+    </header>
   );
 }
 

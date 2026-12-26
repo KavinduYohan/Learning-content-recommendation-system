@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
-import { FaUser, FaLock, FaEye, FaEyeSlash, FaUserPlus, FaExclamationCircle, FaCheckCircle } from "react-icons/fa";
-import "./Auth.css";
+import { FaExclamationCircle, FaCheckCircle } from "react-icons/fa";
+import AuthLayout from "./components/AuthLayout";
+import PasswordField from "./components/PasswordField";
 
 axios.defaults.withCredentials = true;
 
@@ -12,8 +13,6 @@ function Signup() {
     password: "",
     confirmPassword: ""
   });
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -68,136 +67,63 @@ function Signup() {
   };
 
   return (
-    <div className="auth-wrapper">
-      <div className="auth-card">
-        <div className="auth-header">
-          <div className="auth-icon-badge">
-            <FaUserPlus />
+    <AuthLayout
+      title="Create an account"
+      lead="Next you'll add your profile and grades to get recommendations."
+      footer={<>Already have an account? <Link to="/login">Log in</Link></>}
+    >
+      <form className="auth-form" onSubmit={handleSignup}>
+        {errorMessage && (
+          <div className="notice error" role="alert">
+            <FaExclamationCircle aria-hidden="true" />
+            <span>{errorMessage}</span>
           </div>
-          <h1>Create Account</h1>
-          <p>Sign up to start your personalized learning journey</p>
+        )}
+        {successMessage && (
+          <div className="notice success" role="status">
+            <FaCheckCircle aria-hidden="true" />
+            <span>{successMessage}</span>
+          </div>
+        )}
+
+        <div className="auth-field">
+          <label htmlFor="signup-username">Username</label>
+          <input
+            id="signup-username"
+            className="field"
+            type="text"
+            name="username"
+            value={formData.username}
+            onChange={handleChange}
+            autoComplete="username"
+            required
+          />
         </div>
 
-        <form className="auth-form" onSubmit={handleSignup}>
-          {errorMessage && (
-            <div className="auth-alert error">
-              <FaExclamationCircle />
-              <span>{errorMessage}</span>
-            </div>
-          )}
+        <PasswordField
+          id="signup-password"
+          label="Password"
+          hint="At least 4 characters."
+          name="password"
+          value={formData.password}
+          onChange={handleChange}
+          autoComplete="new-password"
+        />
 
-          {successMessage && (
-            <div className="auth-alert success">
-              <FaCheckCircle />
-              <span>{successMessage}</span>
-            </div>
-          )}
+        <PasswordField
+          id="signup-confirm-password"
+          label="Confirm password"
+          name="confirmPassword"
+          value={formData.confirmPassword}
+          onChange={handleChange}
+          autoComplete="new-password"
+        />
 
-          <div className="input-group">
-            <label className="input-label" htmlFor="signup-username">
-              Username or Email
-            </label>
-            <div className="input-wrapper">
-              <FaUser className="field-icon" />
-              <input
-                id="signup-username"
-                className="auth-input"
-                type="text"
-                name="username"
-                placeholder="Choose a username"
-                value={formData.username}
-                onChange={handleChange}
-                autoComplete="username"
-                required
-              />
-            </div>
-          </div>
-
-          <div className="input-group">
-            <label className="input-label" htmlFor="signup-password">
-              Password
-            </label>
-            <div className="input-wrapper">
-              <FaLock className="field-icon" />
-              <input
-                id="signup-password"
-                className="auth-input"
-                type={showPassword ? "text" : "password"}
-                name="password"
-                placeholder="Create a password"
-                value={formData.password}
-                onChange={handleChange}
-                autoComplete="new-password"
-                required
-              />
-              <button
-                type="button"
-                className="toggle-password-btn"
-                onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? <FaEyeSlash /> : <FaEye />}
-              </button>
-            </div>
-          </div>
-
-          <div className="input-group">
-            <label className="input-label" htmlFor="signup-confirm-password">
-              Confirm Password
-            </label>
-            <div className="input-wrapper">
-              <FaLock className="field-icon" />
-              <input
-                id="signup-confirm-password"
-                className="auth-input"
-                type={showConfirmPassword ? "text" : "password"}
-                name="confirmPassword"
-                placeholder="Re-enter your password"
-                value={formData.confirmPassword}
-                onChange={handleChange}
-                autoComplete="new-password"
-                required
-              />
-              <button
-                type="button"
-                className="toggle-password-btn"
-                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
-              >
-                {showConfirmPassword ? <FaEyeSlash /> : <FaEye />}
-              </button>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            className="auth-submit-btn"
-            disabled={isLoading}
-          >
-            {isLoading ? (
-              <>
-                <span className="spinner"></span>
-                <span>Creating Account...</span>
-              </>
-            ) : (
-              <>
-                <FaUserPlus />
-                <span>Sign Up</span>
-              </>
-            )}
-          </button>
-        </form>
-
-        <div className="auth-footer">
-          <p>
-            Already have an account?{" "}
-            <Link to="/login" className="auth-link">
-              Log In
-            </Link>
-          </p>
-        </div>
-      </div>
-    </div>
+        <button type="submit" className="btn btn-primary" disabled={isLoading}>
+          {isLoading ? "Creating account…" : "Create account"}
+        </button>
+      </form>
+    </AuthLayout>
   );
 }
 

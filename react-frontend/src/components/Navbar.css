@@ -1,203 +1,163 @@
-/* Modern Glassmorphic Navbar */
-.navbar-custom {
-  position: fixed;
+.nav {
+  position: sticky;
   top: 0;
-  left: 0;
-  width: 100%;
-  z-index: 1000;
-  background: rgba(15, 23, 42, 0.85);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 4px 24px -1px rgba(0, 0, 0, 0.3);
-  transition: all 0.3s ease;
+  z-index: 100;
+  background: var(--surface);
+  border-bottom: 1px solid var(--rule);
 }
 
-.navbar-container {
-  max-width: 1320px;
+.nav-inner {
+  max-width: var(--page);
+  height: 68px;
   margin: 0 auto;
   padding: 0 24px;
-  height: 72px;
+  display: flex;
+  align-items: stretch;
+  gap: 32px;
+}
+
+.nav-brand {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-}
-
-/* Brand styling */
-.navbar-brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  text-decoration: none;
-}
-
-.brand-icon-wrapper {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #ffffff;
-  font-size: 20px;
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
-}
-
-.brand-text-wrapper {
-  display: flex;
-  flex-direction: column;
-}
-
-.brand-title {
-  font-size: 19px;
+  gap: 10px;
+  font-size: 1.1rem;
   font-weight: 800;
-  color: #ffffff;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-}
-
-.brand-highlight {
-  color: #34e89e;
-}
-
-.brand-subtitle {
-  font-size: 10.5px;
-  font-weight: 600;
-  color: #94a3b8;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-/* Navigation Menu */
-.navbar-menu {
-  display: flex;
-  align-items: center;
-  list-style: none;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-}
-
-.nav-link {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 16px;
-  border-radius: 10px;
+  letter-spacing: -0.015em;
+  color: var(--indigo-deep);
   text-decoration: none;
-  color: #94a3b8;
-  font-size: 14.5px;
+  white-space: nowrap;
+}
+
+.nav-brand svg {
+  font-size: 1.5rem;
+}
+
+.nav-links {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+}
+
+.nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  color: var(--ink-soft);
   font-weight: 600;
-  transition: all 0.25s ease;
+  text-decoration: none;
 }
 
-.nav-icon {
-  font-size: 15px;
-  transition: transform 0.2s ease;
+.nav-item:hover {
+  color: var(--ink);
 }
 
-.nav-link:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.06);
+.nav-item[aria-current] {
+  color: var(--indigo);
 }
 
-.nav-link:hover .nav-icon {
-  transform: translateY(-1px);
+.nav-item[aria-current]::after {
+  content: "";
+  position: absolute;
+  inset: auto 14px 0;
+  height: 4px;
+  border-radius: 4px 4px 0 0;
+  background: var(--indigo);
 }
 
-.nav-link.active {
-  color: #10b981;
-  background: rgba(16, 185, 129, 0.12);
-  border: 1px solid rgba(16, 185, 129, 0.2);
+.nav-item:focus-visible {
+  outline-offset: -4px;
 }
 
-/* Actions & Profile */
-.navbar-actions {
+.nav-user {
   display: flex;
   align-items: center;
+  gap: 16px;
 }
 
-.user-profile-widget {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  background: rgba(255, 255, 255, 0.05);
-  padding: 6px 14px 6px 8px;
-  border-radius: 30px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.user-badge {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
-  color: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
-  font-size: 14px;
-}
-
-.user-name-label {
-  color: #e2e8f0;
-  font-size: 13.5px;
+.nav-username {
+  max-width: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 600;
 }
 
-.logout-button {
+.nav-logout {
   display: flex;
   align-items: center;
-  gap: 6px;
-  background: rgba(239, 68, 68, 0.15);
-  border: 1px solid rgba(239, 68, 68, 0.3);
-  color: #f87171;
-  padding: 6px 12px;
-  border-radius: 20px;
-  font-size: 13px;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
-  transition: all 0.2s ease;
-  font-family: inherit;
 }
 
-.logout-button:hover {
-  background: #ef4444;
-  color: #ffffff;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+.nav-logout:hover {
+  color: var(--bad);
 }
 
-.login-nav-btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  color: #ffffff;
-  padding: 8px 18px;
-  border-radius: 10px;
-  text-decoration: none;
-  font-size: 14px;
-  font-weight: 600;
-  transition: all 0.2s ease;
-}
-
-.login-nav-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
-}
-
-@media (max-width: 900px) {
-  .brand-subtitle,
-  .user-name-label {
+@media (max-width: 1080px) {
+  .nav-inner {
+    gap: 16px;
+  }
+  .nav-item svg {
     display: none;
   }
-  .nav-link span {
+  .nav-username {
     display: none;
   }
-  .nav-link {
-    padding: 9px 12px;
+}
+
+/* Phones: links become a labelled tab bar within thumb reach */
+@media (max-width: 760px) {
+  .nav-inner {
+    height: 56px;
+    padding: 0 16px;
+    justify-content: space-between;
+  }
+  .nav-links {
+    position: fixed;
+    inset: auto 0 0;
+    height: 62px;
+    gap: 0;
+    background: var(--surface);
+    border-top: 1px solid var(--rule);
+  }
+  .nav-item {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 0 4px;
+    font-size: 0.8rem;
+  }
+  .nav-item svg {
+    display: block;
+    font-size: 1.15rem;
+  }
+  .nav-item[aria-current]::after {
+    inset: 0 20px auto;
+    border-radius: 0 0 4px 4px;
+  }
+}
+
+@media (max-width: 360px) {
+  .nav-inner {
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .nav-brand,
+  .nav-logout {
+    gap: 6px;
+    font-size: 0.95rem;
+  }
+  .nav-item {
+    font-size: 0.75rem;
   }
 }

@@ -1,4 +1,29 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=Noto+Sans+Sinhala:wght@400;600&display=swap');
+
+:root {
+  --ink: #151b3b;
+  --ink-soft: #4a5273;
+  --indigo: #2b3bbf;
+  --indigo-deep: #1b2465;
+  --wash: #eef1f8;
+  --surface: #ffffff;
+  --rule: #d5daea;
+  --field-border: #8089a8;
+
+  /* One colour per subject line, used only to identify the subject */
+  --line-cmis: #2458d3;
+  --line-eltn: #b82a66;
+  --line-imgt: #a05a00;
+  --line-math: #0a7a5a;
+
+  --good: #0a6b4f;
+  --good-wash: #e3f5ee;
+  --bad: #b3261e;
+  --bad-wash: #fdecea;
+
+  --page: 1200px;
+  --font: 'Schibsted Grotesk', 'Noto Sans Sinhala', -apple-system, 'Segoe UI', sans-serif;
+}
 
 * {
   box-sizing: border-box;
@@ -7,16 +32,198 @@
 }
 
 body {
-  margin: 0;
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  background-color: #0f172a;
-  color: #1e293b;
-  overflow-x: hidden;
+  background: var(--wash);
+  color: var(--ink);
 }
 
-code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
-    monospace;
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--indigo);
+}
+
+:focus-visible {
+  outline: 3px solid var(--indigo);
+  outline-offset: 2px;
+}
+
+/* Shared page frame */
+.page {
+  max-width: var(--page);
+  margin: 0 auto;
+  padding: 40px 24px 96px;
+}
+
+.page-title {
+  font-size: clamp(1.9rem, 1.5rem + 1.6vw, 2.6rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.page-lead {
+  margin-top: 10px;
+  max-width: 62ch;
+  color: var(--ink-soft);
+}
+
+/* Shared buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1.5px solid transparent;
+  border-radius: 8px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.btn-primary {
+  background: var(--indigo);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background: var(--indigo-deep);
+}
+
+.btn-secondary {
+  background: var(--surface);
+  border-color: var(--field-border);
+  color: var(--ink);
+}
+
+.btn-secondary:hover {
+  background: var(--wash);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* Shared form fields */
+.field {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1.5px solid var(--field-border);
+  border-radius: 8px;
+}
+
+.field::placeholder {
+  color: #6b7393;
+}
+
+.field:focus-visible {
+  outline: 3px solid rgba(43, 59, 191, 0.28);
+  outline-offset: 0;
+  border-color: var(--indigo);
+}
+
+/* Shared messages */
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-weight: 600;
+  background: #e4e8fb;
+  color: var(--indigo-deep);
+}
+
+.notice svg {
+  flex-shrink: 0;
+}
+
+.notice.success {
+  background: var(--good-wash);
+  color: var(--good);
+}
+
+.notice.error {
+  background: var(--bad-wash);
+  color: var(--bad);
+}
+
+/* Bar that stays in reach while a long form is being edited */
+.save-bar {
+  position: sticky;
+  bottom: 16px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-top: 28px;
+  padding: 14px 16px 14px 20px;
+  background: var(--indigo-deep);
+  color: #fff;
+  border-radius: 12px;
+}
+
+.save-bar-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.save-bar .btn-primary {
+  background: #fff;
+  color: var(--indigo-deep);
+}
+
+.save-bar .btn-primary:hover {
+  background: #dfe4fb;
+}
+
+.save-bar .btn-secondary {
+  background: transparent;
+  color: #fff;
+  border-color: #8f9ae0;
+}
+
+.save-bar .btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.save-bar :focus-visible {
+  outline-color: #fff;
+}
+
+@media (max-width: 760px) {
+  .page {
+    padding: 28px 16px 120px;
+  }
+  .save-bar {
+    bottom: 76px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

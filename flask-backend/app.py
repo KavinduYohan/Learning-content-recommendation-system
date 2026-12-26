@@ -2,6 +2,10 @@ import os
 import logging
 import random
 import pickle
+import json
+import urllib.request
+import urllib.parse
+import re
 from functools import wraps
 from flask import Flask, request, jsonify, session
 from flask_cors import CORS
@@ -39,7 +43,7 @@ def get_db_connection():
         port=int(os.getenv("DB_PORT", 5432)),
         user=os.getenv("DB_USER", "postgres"),
         password=os.getenv("DB_PASSWORD", ""),
-        dbname=os.getenv("DB_NAME", "learningContent3")
+        dbname=os.getenv("DB_NAME", "LPR")
     )
 
 def login_required(f):
@@ -141,6 +145,30 @@ def get_user_data():
         return jsonify({"error": "User data not found"}), 404
 
     return jsonify(dict(user_data))
+    
+@app.route('/get-results', methods=['GET'])
+@login_required
+def get_results():
+    user_id = session.get('user_id')
+    if not user_id:
+        return jsonify({"error": "User not logged in"}), 401
+
+    try:
+        db = get_db_connection()
+        cursor = db.cursor(cursor_factory=RealDictCursor)
+        cursor.execute("SELECT * FROM results WHERE user_id = %s", (user_id,))
+        results_data = cursor.fetchone()
+        cursor.close()
+        db.close()
+
+        if not results_data:
+            return jsonify({"results": None})
+
+        return jsonify({"results": dict(results_data)})
+    except Exception as e:
+        app.logger.error(f"Error fetching results: {e}")
+        return jsonify({"error": str(e)}), 500
+
 
 
 @app.route('/submit-form', methods=['POST'])
@@ -223,85 +251,316 @@ with open('tfidf_vectorizer.pkl', 'rb') as f:
 videos_df = pd.read_csv('course_recommendations_multilang.csv')
 courses_df = pd.read_csv('synthetic_courses_dataset2.csv')
 
-def preprocess_student_data(student_row):
-    student_preferences = " ".join(str(field) for field in student_row[6:12] if field)
-    return tfidf_vectorizer.transform([student_preferences])
+# Academic Subject Configuration & Remediation Grading
+WEAK_GRADES = {'C+', 'C', 'C-', 'D+', 'D', 'E', 'F'}
+STRONG_GRADES = {'A+', 'A', 'A-', 'B+', 'B', 'B-'}
+WEAK_GRADES_WORST_FIRST = ['F', 'E', 'D', 'D+', 'C-', 'C', 'C+']
 
-def weighted_random_selection(indices, scores, n=5):
-    # Normalize scores to get probabilities
-    probabilities = scores[indices] / np.sum(scores[indices])
-    # Randomly select indices based on probabilities
-    selected_indices = np.random.choice(indices, size=n, replace=False, p=probabilities)
-    return selected_indices
+RESULT_SUBJECT_NAMES = {
+    'programming_fundamentals': 'Programming Fundamentals',
+    'data_structures_and_algorithms': 'Data Structures and Algorithms',
+    'operating_systems': 'Operating Systems',
+    'database_systems': 'Database Systems',
+    'object_oriented_programming': 'Object-Oriented Programming',
+    'advanced_software_engineering': 'Advanced Software Engineering',
+    'artificial_intelligence': 'Artificial Intelligence',
+    'network_security': 'Network Security',
+    'basic_electronics': 'Basic Electronics',
+    'circuit_analysis': 'Circuit Analysis',
+    'microprocessor_systems': 'Microprocessor Systems',
+    'digital_electronics': 'Digital Electronics',
+    'embedded_systems_design': 'Embedded Systems Design',
+    'power_electronics': 'Power Electronics',
+    'foundations_of_industrial_management': 'Foundations of Industrial Management',
+    'operations_management': 'Operations Management',
+    'strategic_management': 'Strategic Management',
+    'linear_algebra': 'Linear Algebra',
+    'numerical_methods': 'Numerical Methods',
+    'optimization_techniques': 'Optimization Techniques',
+    'introduction_to_probability_and_statistics': 'Introduction to Probability and Statistics',
+    'statistical_inference': 'Statistical Inference',
+    'time_series_analysis': 'Time Series Analysis'
+}
+
+def clean_grade_value(val):
+    if not val or pd.isna(val):
+        return None
+    s = str(val).strip()
+    if ':' in s:
+        s = s.split(':', 1)[1].strip()
+    if s.lower() in ('none', 'nan', '', 'null'):
+        return None
+    return s.upper()
+
+def pick_courses(ranked_items, weak_subjects, limit=10):
+    """Share the places between weak subjects, lowest grade first.
+
+    ranked_items: (weak subject name or None, course) pairs, best score first.
+    Each weak subject takes its best remaining course in turn. Places left over
+    (few or no weak subjects) go to the highest-scoring other courses.
+    """
+    unique_items = []
+    seen_titles = set()
+    for subject, item in ranked_items:
+        if item['title'] not in seen_titles:
+            seen_titles.add(item['title'])
+            unique_items.append((subject, item))
+
+    worst_first = sorted(weak_subjects, key=lambda s: WEAK_GRADES_WORST_FIRST.index(s[1]))
+    queues = [[item for subject, item in unique_items if subject == name] for name, _ in worst_first]
+
+    picked = []
+    while len(picked) < limit and any(queues):
+        for queue in queues:
+            if queue and len(picked) < limit:
+                picked.append(queue.pop(0))
+
+    others = [item for subject, item in unique_items if subject is None]
+    return picked + others[:limit - len(picked)]
+
+def fetch_youtube_api_videos(query, language="English", max_results=5):
+    """Optional YouTube Data API v3 integration with graceful fallback if key is missing or quota exceeded."""
+    api_key = os.getenv("YOUTUBE_API_KEY", "")
+    if not api_key:
+        return []
+    
+    try:
+        lang_code = "si" if language.lower() == "sinhala" else ("ta" if language.lower() == "tamil" else "en")
+        search_query = f"{query} tutorial {language}" if language.lower() != "english" else f"{query} university lecture"
+        encoded_q = urllib.parse.quote(search_query)
+        url = f"https://www.googleapis.com/youtube/v3/search?part=snippet&q={encoded_q}&type=video&relevanceLanguage={lang_code}&maxResults={max_results}&key={api_key}"
+        
+        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            data = json.loads(resp.read().decode('utf-8'))
+            items = data.get('items', [])
+            yt_videos = []
+            for item in items:
+                vid_id = item['id'].get('videoId', '')
+                snippet = item.get('snippet', {})
+                if vid_id:
+                    yt_videos.append({
+                        "title": snippet.get('title', 'Video Tutorial'),
+                        "description": snippet.get('description', 'Educational video tutorial from YouTube.'),
+                        "link": f"https://www.youtube.com/watch?v={vid_id}",
+                        "thumbnail": snippet.get('thumbnails', {}).get('high', {}).get('url', f"https://i.ytimg.com/vi/{vid_id}/hqdefault.jpg"),
+                        "platform": "YouTube",
+                        "level": "All Levels",
+                        "language": language,
+                        "rating": "4.8",
+                        "match_reason": f"Live YouTube search for {query} in {language}",
+                        "badge": "Live YouTube"
+                    })
+            return yt_videos
+    except Exception as e:
+        app.logger.warning(f"YouTube API call skipped or failed: {e}")
+        return []
 
 @app.route('/recommendations', methods=['POST'])
 @login_required
 def recommendations():
-    # Get the logged-in user's ID from the session
     user_id = session.get('user_id')
-    
     if not user_id:
         return jsonify({"error": "User not logged in"}), 401
-    
-    # Fetch the student_number associated with the logged-in user
+
     db = get_db_connection()
-    cursor = db.cursor()
-    cursor.execute("SELECT student_number FROM students WHERE user_id = %s", (user_id,))
-    student_row = cursor.fetchone()
+    cursor = db.cursor(cursor_factory=RealDictCursor)
+    cursor.execute("SELECT * FROM students WHERE user_id = %s", (user_id,))
+    student_profile = cursor.fetchone()
+
+    cursor.execute("SELECT * FROM results WHERE user_id = %s", (user_id,))
+    student_results = cursor.fetchone()
     cursor.close()
     db.close()
+
+    if not student_profile:
+        return jsonify({"error": "Student profile not found"}), 404
+
+    # 1. Parse student profile attributes
+    pref_language = str(student_profile.get('preferred_language') or 'English')
+    primary_lang = "Sinhala" if "sinhala" in pref_language.lower() else ("Tamil" if "tamil" in pref_language.lower() else "English")
     
-    if not student_row:
-        return jsonify({"error": "Student not found for the logged-in user"}), 404
-    
-    student_number = student_row[0]  # Extract the student_number
-    
-    # Fetch the student's data using the student_number
-    db = get_db_connection()
-    cursor = db.cursor()
-    cursor.execute("SELECT * FROM students WHERE student_number = %s", (student_number,))
-    student_row = cursor.fetchone()
-    cursor.close()
-    db.close()
-    
-    if not student_row:
-        return jsonify({"error": "Student data not found"}), 404
-    
-    # Generate recommendations
-    student_vector = preprocess_student_data(student_row)
-    
-    course_scores = cosine_similarity(student_vector, course_matrix).flatten()
-    video_scores = cosine_similarity(student_vector, video_matrix).flatten()
-    
-    # Get top 10 indices for courses and videos
-    top_course_indices = np.argsort(course_scores)[-10:][::-1]
-    top_video_indices = np.argsort(video_scores)[-10:][::-1]
-    
-    # Use weighted random selection to pick 5 recommendations
-    selected_course_indices = weighted_random_selection(top_course_indices, course_scores)
-    selected_video_indices = weighted_random_selection(top_video_indices, video_scores)
-    
-    recommended_courses = [
-        {
-            "title": courses_df.iloc[i]["Title"],
-            "description": courses_df.iloc[i]["Description"] if str(courses_df.iloc[i]["Description"]) != "nan" else "No description available",
-            "link": courses_df.iloc[i]["URLs"],
-            "thumbnail": courses_df.iloc[i]["Images"] if pd.notna(courses_df.iloc[i]["Images"]) else "https://via.placeholder.com/300x180"
-        }
-        for i in selected_course_indices
+    future_goals = str(student_profile.get('future_goals') or '')
+    challenging_subjects = str(student_profile.get('challenging_subject_areas') or '')
+    topics_of_interest = str(student_profile.get('topics_of_interest') or '')
+    preferred_platforms = str(student_profile.get('preferred_content_platforms') or '')
+    student_level = str(student_profile.get('level') or 'All Levels')
+
+    # 2. Analyze Academic Results for Weaknesses & Strengths
+    weak_subjects = []
+    strong_subjects = []
+    if student_results:
+        for col_name, display_title in RESULT_SUBJECT_NAMES.items():
+            raw_grade = student_results.get(col_name)
+            grade = clean_grade_value(raw_grade)
+            if grade:
+                if grade in WEAK_GRADES:
+                    weak_subjects.append((display_title, grade))
+                elif grade in STRONG_GRADES:
+                    strong_subjects.append((display_title, grade))
+
+    weak_subject_names = [s[0] for s in weak_subjects]
+    strong_subject_names = [s[0] for s in strong_subjects]
+
+    # 3. Build rich multi-factor context string for TF-IDF
+    context_tokens = [
+        primary_lang,
+        topics_of_interest,
+        future_goals,
+        challenging_subjects,
+        preferred_platforms,
+        " ".join(weak_subject_names * 2), # Double-weight weak subjects
+        " ".join(strong_subject_names)
     ]
+    student_search_text = " ".join([t for t in context_tokens if t.strip()])
+    student_vector = tfidf_vectorizer.transform([student_search_text])
+
+    # 4. Base Cosine Similarity
+    base_course_scores = cosine_similarity(student_vector, course_matrix).flatten()
+    base_video_scores = cosine_similarity(student_vector, video_matrix).flatten()
+
+    # 5. Multi-Factor Scoring & Ranking for Courses
+    course_scored_items = []
+    for idx, row in courses_df.iterrows():
+        score = float(base_course_scores[idx])
+        course_name = str(row.get('Course', ''))
+        platform = str(row.get('Platform', ''))
+        row_level = str(row.get('Level', ''))
+        
+        reasons = []
+        matched_weak_subject = None
+        # Remediation Boost
+        for weak_subj, gr in weak_subjects:
+            if weak_subj.lower() in course_name.lower() or course_name.lower() in weak_subj.lower():
+                score += 0.40
+                matched_weak_subject = weak_subj
+                reasons.append(f"Strengthens Grade ({gr}) in {weak_subj}")
+                break
+
+        # Future Goal / Interest Boost
+        if future_goals and any(w.lower() in course_name.lower() or w.lower() in str(row.get('Title', '')).lower() for w in future_goals.split() if len(w) > 3):
+            score += 0.25
+            if not any("Career Goal" in r for r in reasons):
+                reasons.append(f"Aligns with {future_goals}")
+
+        if topics_of_interest and any(t.strip().lower() in course_name.lower() for t in topics_of_interest.split(',') if t.strip()):
+            score += 0.20
+            if not reasons:
+                reasons.append(f"Matches Interest in {course_name}")
+
+        # Platform Match Boost
+        if platform.lower() in preferred_platforms.lower():
+            score += 0.10
+
+        match_badge = "Targeted Weakness" if any("Strengthens Grade" in r for r in reasons) else ("Career Goal Match" if any("Aligns with" in r for r in reasons) else "Curriculum Core")
+        primary_reason = reasons[0] if reasons else f"Recommended for {course_name} curriculum mastery"
+
+        course_scored_items.append((matched_weak_subject, {
+            "index": idx,
+            "score": score,
+            "title": str(row.get('Title', f"Masterclass in {course_name}")),
+            "description": str(row.get('Description', 'University level academic course module.')) if str(row.get('Description')) != 'nan' else 'University level academic course module.',
+            "link": str(row.get('URLs', '#')),
+            "thumbnail": str(row.get('Images', 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&auto=format&fit=crop&q=80')),
+            "platform": platform or "Online Course",
+            "level": row_level or "All Levels",
+            "language": "English",
+            "rating": str(row.get('Ratings', '4.7')),
+            "duration": str(row.get('Duration', '20 hours')),
+            "match_reason": primary_reason,
+            "badge": match_badge
+        }))
+
+    # Sort courses by multi-factor score descending, then share the top 10 across weak subjects
+    course_scored_items.sort(key=lambda x: x[1]['score'], reverse=True)
+    final_courses = pick_courses(course_scored_items, weak_subjects)
+
+    # 6. Multi-Factor Scoring & Ranking for Videos (with Language Prioritization)
+    video_scored_items = []
+    for idx, row in videos_df.iterrows():
+        score = float(base_video_scores[idx])
+        course_name = str(row.get('Course', ''))
+        row_lang = str(row.get('Language', 'English'))
+        row_level = str(row.get('Level', 'All Levels'))
+        
+        reasons = []
+        # Language Priority
+        if row_lang.lower() == primary_lang.lower():
+            score += 0.50
+            reasons.append(f"Preferred Language ({primary_lang})")
+        elif primary_lang.lower() != 'english' and row_lang.lower() == 'english':
+            score += 0.05
+        
+        # Remediation Boost
+        for weak_subj, gr in weak_subjects:
+            if weak_subj.lower() in course_name.lower() or course_name.lower() in weak_subj.lower():
+                score += 0.40
+                reasons.append(f"Remediates Grade {gr} in {weak_subj}")
+                break
+
+        # Goal & Interest Boost
+        if future_goals and any(w.lower() in course_name.lower() or w.lower() in str(row.get('Title', '')).lower() for w in future_goals.split() if len(w) > 3):
+            score += 0.20
+            if not any("Career Goal" in r for r in reasons):
+                reasons.append(f"Goal: {future_goals}")
+
+        if topics_of_interest and any(t.strip().lower() in course_name.lower() for t in topics_of_interest.split(',') if t.strip()):
+            score += 0.15
+
+        match_badge = f"{primary_lang} Medium" if row_lang.lower() == primary_lang.lower() and primary_lang.lower() != 'english' else ("Targeted Weakness" if any("Remediates" in r for r in reasons) else "Top Video Lecture")
+        primary_reason = " & ".join(reasons[:2]) if reasons else f"Comprehensive {course_name} video demonstration"
+
+        video_scored_items.append({
+            "index": idx,
+            "score": score,
+            "title": str(row.get('Title', f"{course_name} Video Lecture")),
+            "description": str(row.get('Description', 'Structured video tutorial.')).strip()[:180] + "..." if str(row.get('Description')) != 'nan' else 'Structured video tutorial.',
+            "link": str(row.get('URLs', '#')),
+            "thumbnail": str(row.get('Images', 'https://images.unsplash.com/photo-1488190211105-8b0e65b80b4e?w=600&auto=format&fit=crop&q=80')),
+            "platform": str(row.get('Platform', 'YouTube')),
+            "level": row_level or "All Levels",
+            "language": row_lang,
+            "rating": "4.8",
+            "duration": str(row.get('Duration', '45 min')),
+            "match_reason": primary_reason,
+            "badge": match_badge
+        })
+
+    video_scored_items.sort(key=lambda x: x['score'], reverse=True)
     
-    recommended_videos = [
-        {
-            "title": videos_df.iloc[i]["Title"],
-            "description": videos_df.iloc[i]["Description"] if str(videos_df.iloc[i]["Description"]) != "nan" else "No description available",
-            "link": videos_df.iloc[i]["URLs"],
-            "thumbnail": videos_df.iloc[i]["Images"] if pd.notna(videos_df.iloc[i]["Images"]) else "https://via.placeholder.com/300x180"
-        }
-        for i in selected_video_indices
-    ]
-    
-    return jsonify({"courses": recommended_courses, "videos": recommended_videos})
+    # Check if we should fetch live YouTube videos if primary language is Sinhala / Tamil and needs more coverage
+    live_yt_videos = []
+    if len(weak_subject_names) > 0 and primary_lang.lower() in ('sinhala', 'tamil'):
+        top_weak = weak_subject_names[0]
+        live_yt_videos = fetch_youtube_api_videos(top_weak, language=primary_lang, max_results=3)
+
+    final_videos = []
+    seen_video_links = set()
+    for yt_v in live_yt_videos:
+        seen_video_links.add(yt_v['link'])
+        final_videos.append(yt_v)
+
+    for item in video_scored_items:
+        if item['link'] not in seen_video_links:
+            seen_video_links.add(item['link'])
+            final_videos.append(item)
+            if len(final_videos) == 10:
+                break
+
+    # Summary insight for the student
+    focus_summary = {
+        "primary_language": primary_lang,
+        "future_goals": future_goals or "General Technical Proficiency",
+        "weak_subjects": [f"{s[0]} ({s[1]})" for s in weak_subjects],
+        "strong_subjects": [f"{s[0]} ({s[1]})" for s in strong_subjects],
+        "remediation_count": len(weak_subjects)
+    }
+
+    return jsonify({
+        "courses": final_courses,
+        "videos": final_videos,
+        "focus_summary": focus_summary
+    })
 
 
 @app.route('/submit-results', methods=['POST'])

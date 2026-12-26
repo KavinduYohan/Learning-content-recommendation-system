@@ -1,14 +1,14 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
-import { FaUser, FaLock, FaEye, FaEyeSlash, FaSignInAlt, FaExclamationCircle } from "react-icons/fa";
-import "./Auth.css";
+import { FaExclamationCircle } from "react-icons/fa";
+import AuthLayout from "./components/AuthLayout";
+import PasswordField from "./components/PasswordField";
 
 axios.defaults.withCredentials = true;
 
 function Login() {
   const [formData, setFormData] = useState({ username: "", password: "" });
-  const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
@@ -42,7 +42,9 @@ function Login() {
     } catch (err) {
       console.error("Login error:", err.response?.data || err.message);
       setErrorMessage(
-        err.response?.data?.message || "Unable to connect to server. Please try again."
+        err.response?.status === 401
+          ? "That username and password don't match. Check them and try again."
+          : err.response?.data?.message || "Can't reach the server. Check that it's running and try again."
       );
     } finally {
       setIsLoading(false);
@@ -50,101 +52,47 @@ function Login() {
   };
 
   return (
-    <div className="auth-wrapper">
-      <div className="auth-card">
-        <div className="auth-header">
-          <div className="auth-icon-badge">
-            <FaSignInAlt />
+    <AuthLayout
+      title="Log in"
+      lead="Pick up where you left off in your degree."
+      footer={<>New here? <Link to="/signup">Create an account</Link></>}
+    >
+      <form className="auth-form" onSubmit={handleLogin}>
+        {errorMessage && (
+          <div className="notice error" role="alert">
+            <FaExclamationCircle aria-hidden="true" />
+            <span>{errorMessage}</span>
           </div>
-          <h1>Welcome Back</h1>
-          <p>Please enter your credentials to access your account</p>
+        )}
+
+        <div className="auth-field">
+          <label htmlFor="login-username">Username</label>
+          <input
+            id="login-username"
+            className="field"
+            type="text"
+            name="username"
+            value={formData.username}
+            onChange={handleChange}
+            autoComplete="username"
+            required
+          />
         </div>
 
-        <form className="auth-form" onSubmit={handleLogin}>
-          {errorMessage && (
-            <div className="auth-alert error">
-              <FaExclamationCircle />
-              <span>{errorMessage}</span>
-            </div>
-          )}
+        <PasswordField
+          id="login-password"
+          label="Password"
+          name="password"
+          value={formData.password}
+          onChange={handleChange}
+          autoComplete="current-password"
+        />
 
-          <div className="input-group">
-            <label className="input-label" htmlFor="login-username">
-              Username or Email
-            </label>
-            <div className="input-wrapper">
-              <FaUser className="field-icon" />
-              <input
-                id="login-username"
-                className="auth-input"
-                type="text"
-                name="username"
-                placeholder="Enter your username"
-                value={formData.username}
-                onChange={handleChange}
-                autoComplete="username"
-                required
-              />
-            </div>
-          </div>
-
-          <div className="input-group">
-            <label className="input-label" htmlFor="login-password">
-              Password
-            </label>
-            <div className="input-wrapper">
-              <FaLock className="field-icon" />
-              <input
-                id="login-password"
-                className="auth-input"
-                type={showPassword ? "text" : "password"}
-                name="password"
-                placeholder="Enter your password"
-                value={formData.password}
-                onChange={handleChange}
-                autoComplete="current-password"
-                required
-              />
-              <button
-                type="button"
-                className="toggle-password-btn"
-                onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? <FaEyeSlash /> : <FaEye />}
-              </button>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            className="auth-submit-btn"
-            disabled={isLoading}
-          >
-            {isLoading ? (
-              <>
-                <span className="spinner"></span>
-                <span>Logging In...</span>
-              </>
-            ) : (
-              <>
-                <FaSignInAlt />
-                <span>Log In</span>
-              </>
-            )}
-          </button>
-        </form>
-
-        <div className="auth-footer">
-          <p>
-            Don't have an account?{" "}
-            <Link to="/signup" className="auth-link">
-              Sign Up
-            </Link>
-          </p>
-        </div>
-      </div>
-    </div>
+        <button type="submit" className="btn btn-primary" disabled={isLoading}>
+          {isLoading ? "Logging in…" : "Log in"}
+        </button>
+      </form>
+    </AuthLayout>
   );
 }
 

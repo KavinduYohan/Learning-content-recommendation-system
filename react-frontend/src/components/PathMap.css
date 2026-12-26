@@ -1,0 +1,183 @@
+.map {
+  --cols: 2fr 3fr 3fr;
+  padding: 24px 28px 20px;
+  background: var(--surface);
+  border-radius: 16px;
+}
+
+.cmis { --line: var(--line-cmis); }
+.eltn { --line: var(--line-eltn); }
+.math { --line: var(--line-math); }
+.imgt { --line: var(--line-imgt); }
+
+.map-levels,
+.map-track {
+  display: grid;
+  grid-template-columns: var(--cols);
+}
+
+.map-levels {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--rule);
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.map-line {
+  padding-top: 20px;
+}
+
+.map-line h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--line);
+}
+
+.map-track {
+  position: relative;
+  margin-top: 10px;
+}
+
+.map-track::before {
+  content: "";
+  position: absolute;
+  top: 16px;
+  left: 0;
+  right: 0;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+}
+
+.map-stops {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  list-style: none;
+}
+
+.map-stops.l2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.map-stop {
+  display: block;
+  padding-right: 12px;
+  color: var(--ink);
+  text-decoration: none;
+  border-radius: 8px;
+}
+
+.map-dot {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 4px solid var(--line, var(--ink-soft));
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.map-stop.strong .map-dot,
+.map-dot.strong {
+  background: var(--line, var(--ink-soft));
+  color: #fff;
+}
+
+/* Weak grades change shape as well as fill, so colour isn't the only cue */
+.map-stop.weak .map-dot,
+.map-dot.weak {
+  border-radius: 8px;
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.map-stop.empty .map-dot {
+  width: 24px;
+  height: 24px;
+  margin: 8px 8px 14px; /* keeps names level with graded stops */
+}
+
+.map-name {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.875rem;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.map-stop:hover .map-name {
+  text-decoration: underline;
+}
+
+.map-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+  list-style: none;
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
+
+.map-key li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.map-key .map-dot {
+  width: 18px;
+  height: 18px;
+  border-width: 3px;
+}
+
+.map-key .map-dot.weak {
+  border-radius: 4px;
+}
+
+/* Narrow screens: each line runs downwards */
+@media (max-width: 860px) {
+  .map {
+    padding: 20px;
+  }
+  .map-levels {
+    display: none;
+  }
+  .map-line:first-of-type {
+    padding-top: 0;
+  }
+  .map-track {
+    display: block;
+  }
+  .map-track::before {
+    top: 12px;
+    bottom: 12px;
+    left: 16px;
+    right: auto;
+    width: 8px;
+    height: auto;
+  }
+  .map-stops,
+  .map-stops.l2 {
+    grid-template-columns: 1fr;
+  }
+  .map-stop {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+  }
+  .map-stop.empty .map-dot {
+    margin: 8px;
+  }
+  .map-name {
+    margin: 0;
+    font-size: 1rem;
+  }
+}
